@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Aether Rush: World Odyssey</title>
+<meta name="description" content="لعبة جري بخمسة عوالم وخمسين شخصية. An endless runner with five worlds and fifty heroes.">
+<meta name="theme-color" content="#0a0d18">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Aether Rush">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+html,body{margin:0;height:100%;background:#0a0d18;overflow:hidden;overscroll-behavior:none;color:#eef2ff;font-family:"Segoe UI",Tahoma,system-ui,sans-serif}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none;-webkit-user-select:none;user-select:none}
+#load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#0a0d18;padding:24px;text-align:center}
+#load img{width:120px;height:120px;border-radius:26px}
+#load h1{font-size:26px;margin:0;letter-spacing:.04em}
+#bar{width:min(320px,70vw);height:8px;border-radius:8px;background:#1d2440;overflow:hidden;direction:ltr}
+#fill{height:100%;width:0;background:#38d6ff;transition:width .25s}
+#note{font-size:16px;line-height:1.7;max-width:34em;color:#b9c3e6;margin:0}
+#note a{color:#38d6ff}
+</style>
+</head>
+<body>
+<canvas id="game" tabindex="-1"></canvas>
+<div id="load">
+  <img src="icons/icon-192.png" alt="">
+  <h1 dir="ltr">AETHER RUSH</h1>
+  <div id="bar" role="progressbar" aria-label="التحميل Loading"><div id="fill"></div></div>
+  <p id="note"></p>
+</div>
+<script>
+(function () {
+  var ar = !/^en/i.test(navigator.language || "");
+  document.documentElement.lang = ar ? "ar" : "en";
+  document.documentElement.dir = ar ? "rtl" : "ltr";
+  var t = ar
+    ? { load: "جاري التحميل…", ready: "نجهز شخصيتك…", old: "متصفحك لا يدعم الرسوم المطلوبة (WebGL 2). حدّث المتصفح أو جرّب كروم.", fail: "تعذر تشغيل اللعبة. أعد تحميل الصفحة، وإن تكرر الخطأ فأغلق الصفحات الأخرى ثم جرّب." }
+    : { load: "Loading…", ready: "Getting your hero ready…", old: "Your browser lacks the graphics this game needs (WebGL 2). Update it or try Chrome.", fail: "The game could not start. Reload the page. If it happens again, close other tabs and try once more." };
+  var load = document.getElementById("load"), fill = document.getElementById("fill"), note = document.getElementById("note"), canvas = document.getElementById("game");
+  function stop(text) { note.textContent = text; load.style.display = "flex"; document.getElementById("bar").style.display = "none"; }
+  note.textContent = t.load;
+  canvas.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  if ("serviceWorker" in navigator && window.isSecureContext) navigator.serviceWorker.register("sw.js");
+  var probe = document.createElement("canvas").getContext("webgl2");
+  if (!probe) { stop(t.old); return; }
+  var lose = probe.getExtension("WEBGL_lose_context"); if (lose) lose.loseContext();
+  var phone = matchMedia("(pointer: coarse)").matches;
+  var config = {
+    dataUrl: "Build/af102efce9d4b4785ce56814a96dde18.data.unityweb",
+    frameworkUrl: "Build/3b576513ec6ae3703aa4f61ca6a7c57e.framework.js.unityweb",
+    codeUrl: "Build/b82f06b75f7850a8c78d8c9315523ff3.wasm.unityweb",
+    streamingAssetsUrl: "StreamingAssets",
+    companyName: "Aether Rush Studio",
+    productName: "Aether Rush World Odyssey",
+    productVersion: "1.1.0",
+    autoSyncPersistentDataPath: true, // progress reaches the browser storage by itself
+    devicePixelRatio: Math.min(window.devicePixelRatio || 1, phone ? 1.5 : 2),
+    showBanner: function (message, type) { console.log("[" + type + "] " + message); if (type === "error") stop(t.fail); }
+  };
+  var script = document.createElement("script");
+  script.src = "Build/1e688d43471620328f6b97f26b0c27af.loader.js";
+  script.onerror = function () { stop(t.fail); };
+  script.onload = function () {
+    createUnityInstance(canvas, config, function (p) { fill.style.width = Math.round(p * 100) + "%"; if (p > 0.9) note.textContent = t.ready; })
+      .then(function (game) {
+        window.aetherRush = game;
+        load.style.display = "none";
+        canvas.focus();
+        if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); // asks the browser to keep the progress
+      })
+      .catch(function (e) { console.error(e); stop(t.fail); });
+  };
+  document.body.appendChild(script);
+})();
+</script>
+</body>
+</html>
