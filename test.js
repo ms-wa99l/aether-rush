@@ -2,7 +2,10 @@
 const {spawn}=require('child_process'),fs=require('fs'),os=require('os'),path=require('path');
 const [,,exe,url,size,mob,label]=process.argv,[W,H]=size.split('x').map(Number),M=mob==='1',port=9300+Math.floor(Math.random()*300);
 const w=ms=>new Promise(r=>setTimeout(r,ms)),errs=[],bad=[];fs.mkdirSync('out',{recursive:true});
-const e=spawn(exe,['--headless=new','--no-first-run','--no-sandbox','--mute-audio','--lang=ar','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--remote-debugging-port='+port,'--user-data-dir='+fs.mkdtempSync(path.join(os.tmpdir(),'c-')),`--window-size=${W},${H}`,'about:blank'],{stdio:'ignore'});
+const net=require('net'),socks=new Set(),PP=port+1000; // every connection goes through this small proxy, so closing it cuts the internet for real
+const proxy=require('http').createServer((q,r)=>{r.statusCode=502;r.end()}).on('connect',(q,c,h)=>{const [H2,P2]=q.url.split(':'),u=net.connect(P2,H2,()=>{c.write('HTTP/1.1 200 OK\r\n\r\n');u.write(h);u.pipe(c);c.pipe(u)});for(const x of [u,c]){socks.add(x);x.on('error',()=>{u.destroy();c.destroy()})}}).listen(PP,'127.0.0.1');
+const cut=()=>{proxy.close();for(const x of socks)x.destroy()};
+const e=spawn(exe,['--proxy-server=http://127.0.0.1:'+PP,'--headless=new','--no-first-run','--no-sandbox','--mute-audio','--lang=ar','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--remote-debugging-port='+port,'--user-data-dir='+fs.mkdtempSync(path.join(os.tmpdir(),'c-')),`--window-size=${W},${H}`,'about:blank'],{stdio:'ignore'});
 (async()=>{let t;for(let i=0;i<100&&!t;i++){await w(300);try{t=(await(await fetch(`http://127.0.0.1:${port}/json`)).json()).find(x=>x.type==='page')}catch{}}
 console.log(label,'browser',(await(await fetch(`http://127.0.0.1:${port}/json/version`)).json()).Browser);
 const ws=new WebSocket(t.webSocketDebuggerUrl);await new Promise(r=>ws.onopen=r);let id=0;const p={};
@@ -20,6 +23,6 @@ let n=2;for(const s of (process.env.TAPS||'').split(';').filter(Boolean)){const 
 console.log(label,'fps',await ev(`new Promise(r=>{let n=0,t=performance.now();const f=()=>{n++;performance.now()-t>4000?r((n/4).toFixed(1)):requestAnimationFrame(f)};f()})`));
 console.log(label,'stored files',await ev(`(async()=>{await Promise.race([navigator.serviceWorker.ready,new Promise(r=>setTimeout(r,8000))]);const k=await caches.keys();return k[0]?(await(await caches.open(k[0])).keys()).length:0})()`));
 console.log(label,'install problems',JSON.stringify((await c('Page.getInstallabilityErrors')).result?.installabilityErrors));
-await c('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:-1,uploadThroughput:-1});await ev('window.__old=1');await c('Page.reload');await w(1500);console.log(label,'page really reloaded',await ev('!window.__old'),'network blocked',await ev(`fetch('https://ms-wa99l.github.io/aether-rush/none?'+Date.now()).then(()=>false,()=>true)`));console.log(label,'offline start',await started());await w(12000);await shot('9_offline');
+cut();await w(500);await ev('window.__old=1');await c('Page.reload');await w(1500);console.log(label,'page really reloaded',await ev('!window.__old'),'network blocked',await ev(`fetch('https://ms-wa99l.github.io/aether-rush/none?'+Date.now()).then(()=>false,()=>true)`));console.log(label,'offline start',await started());await w(12000);await shot('9_offline');
 console.log(label,'http errors',JSON.stringify(bad.slice(0,5)));console.log(label,'errors',errs.length,[...new Set(errs)].slice(0,5).join(' | ').slice(0,900));
 await c('Browser.close');process.exit(0)})().catch(x=>{console.log(label,'tool failed',x.message);e.kill();process.exit(1)});
